@@ -12,15 +12,38 @@ export const SCREENSHOT_ASSETS_URL = `${ASSETS_URL}/screenshots`;
 
 export const isWSL = () => !fs.existsSync(getDefaultWorkBenchDirectory());
 const getDefaultWorkBenchDirectory = () => {
-  const mainFilename = require.main?.filename;
-  const vscodeInstallationPath = vscode?.env.appRoot;
-  const appRoot = mainFilename?.length ? path.dirname(mainFilename) : path.join(vscodeInstallationPath!, 'out');
-  return path.join(appRoot, 'vs', 'workbench');
+  const antigravityPath = '/opt/antigravity-ide/resources/app/out/vs/workbench';
+  if (fs.existsSync(antigravityPath)) {
+    return antigravityPath;
+  }
+
+  try {
+    const mainFilename = require.main?.filename;
+    const vscodeInstallationPath = vscode?.env?.appRoot;
+    
+    let appRoot = '';
+    if (mainFilename?.length) {
+      appRoot = path.dirname(mainFilename);
+    } else if (vscodeInstallationPath) {
+      appRoot = path.join(vscodeInstallationPath, 'out');
+    }
+    
+    if (!appRoot) {
+      return antigravityPath;
+    }
+    
+    return path.join(appRoot, 'vs', 'workbench');
+  } catch (error) {
+    console.error("Doki Theme: Error en getDefaultWorkBenchDirectory", error);
+    return antigravityPath;
+  }
 };
 
 const resolveWorkbench = () => {
-  if (!isWSL()) {
-    return getDefaultWorkBenchDirectory();
+  const defaultDir = getDefaultWorkBenchDirectory();
+  
+  if (!fs.existsSync('/mnt/c/Users')) {
+    return defaultDir;
   }
 
   try {
@@ -30,10 +53,10 @@ const resolveWorkbench = () => {
     return users.map(user => path.resolve(usersPath, user, 'AppData',
       'Local', 'Programs', 'Microsoft VS Code', 'resources',
       'app', 'out', 'vs', 'workbench'))
-      .filter(path => fs.existsSync(path))
-      .find(Boolean) || getDefaultWorkBenchDirectory();
+      .filter(p => fs.existsSync(p))
+      .find(Boolean) || defaultDir;
   } catch (error) {
-    return getDefaultWorkBenchDirectory();
+    return defaultDir;
   }
 };
 
